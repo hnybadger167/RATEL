@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 echo "======================================================================"
-echo " R.A.T.E.L. v7.1 — Debian / Ubuntu Installer"
+echo " R.A.T.E.L. 1.0.0 — Debian / Ubuntu Installer"
 echo "======================================================================"
 if ! command -v go >/dev/null 2>&1; then
     echo "[!] Go compiler tidak ditemukan. Instal dengan: sudo apt update && sudo apt install -y golang-go"

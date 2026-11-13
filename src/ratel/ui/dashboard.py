@@ -1,4 +1,4 @@
-"""Antarmuka TUI 4-Panel Interaktif R.A.T.E.L. v7.1 (Ready-to-Use Hunter Console)."""
+"""Antarmuka TUI 4-Panel Interaktif R.A.T.E.L. 1.0.0 (Ready-to-Use Hunter Console)."""
 
 from __future__ import annotations
 import asyncio
@@ -60,7 +60,7 @@ class RatelHunterTUI:
             "atau saran perintah tindak lanjut terminal."
         )
         self.logs: list[str] = [
-            f"[{self._now()}] [INIT] R.A.T.E.L. v7.1 Agentless Hunter aktif (Target: {self.target})",
+            f"[{self._now()}] [INIT] R.A.T.E.L. 1.0.0 Agentless Hunter aktif (Target: {self.target})",
             f"[{self._now()}] [GUARD] Kebijakan deterministik P0-P3 aktif.",
         ]
 
@@ -87,7 +87,7 @@ class RatelHunterTUI:
         layout["header"].update(
             Panel(
                 Text(
-                    f" R.A.T.E.L. v7.1 // UNIFIED AGENTLESS THREAT HUNTER   [RAM: {ram_mb} MB | GUARD: P0-P3 ACTIVE] ",
+                    f" R.A.T.E.L. 1.0.0 // UNIFIED AGENTLESS THREAT HUNTER   [RAM: {ram_mb} MB | GUARD: P0-P3 ACTIVE] ",
                     style="bold green",
                     justify="center",
                 ),

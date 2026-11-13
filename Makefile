@@ -14,7 +14,7 @@ install:
 	./.venv/bin/pip install --quiet --upgrade pip
 	./.venv/bin/pip install --quiet -e .
 	@chmod +x ratel install.sh
-	@echo "[+] Instalasi R.A.T.E.L. v7.1 selesai."
+	@echo "[+] Instalasi R.A.T.E.L. 1.0.0 selesai."
 
 test:
 	@echo "[*] Menjalankan pengujian unit keamanan & integrasi..."

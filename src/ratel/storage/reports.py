@@ -54,7 +54,7 @@ def export_docx(
         for line in str(text).splitlines() or [""]:
             body.append(f'<w:p><w:r><w:t xml:space="preserve">{esc(line)}</w:t></w:r></w:p>')
 
-    add_title("R.A.T.E.L. v7.1 — SECURITY & THREAT HUNTING REPORT")
+    add_title("R.A.T.E.L. 1.0.0 — SECURITY & THREAT HUNTING REPORT")
     add_para("Reconnaissance, Autonomous Threat Evaluation & Lethal-hunting (100% Agentless Audit)")
     add_para("========================================================================")
     add_field("Target Audit      :", target)

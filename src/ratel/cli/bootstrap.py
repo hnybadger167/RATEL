@@ -1,4 +1,4 @@
-"""First-Run Setup & Konfigurasi Hermes-3 AI untuk R.A.T.E.L. v7.1."""
+"""First-Run Setup & Konfigurasi Hermes-3 AI untuk R.A.T.E.L. 1.0.0."""
 
 from __future__ import annotations
 import getpass
@@ -32,7 +32,7 @@ PROVIDERS = {
 def run_setup() -> dict[str, Any]:
     RATEL_HOME.mkdir(parents=True, exist_ok=True)
     print("=" * 68)
-    print(" R.A.T.E.L. v7.1 — KONFIGURASI HERMES-3 AI COPILOT")
+    print(" R.A.T.E.L. 1.0.0 — KONFIGURASI HERMES-3 AI COPILOT")
     print("=" * 68)
     for k, v in PROVIDERS.items():
         print(f"  [{k}] {v['name']}")

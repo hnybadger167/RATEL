@@ -1,4 +1,4 @@
-# R.A.T.E.L. v7.1 — Autonomous Build & Integration Guide for Hermes
+# R.A.T.E.L. 1.0.0 — Autonomous Build & Integration Guide for Hermes
 
 **Target Platform:** Debian & Ubuntu (Local-First Runtime)  
 **Architecture:** Modular Monolith (High-Speed Go Engine + Python Core + MCP Bridge + Guard P0-P3 + Hermes-3 AI Copilot + Native `.docx` Reporting)  

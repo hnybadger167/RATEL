@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ratel-hunter"
-version = "7.1.0"
+version = "1.0.0"
 description = "R.A.T.E.L. (Reconnaissance, Autonomous Threat Evaluation & Lethal-hunting)"
 readme = "README.md"
 requires-python = ">=3.10"

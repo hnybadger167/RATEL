@@ -1,4 +1,4 @@
-"""Entry Point Utama CLI & TUI R.A.T.E.L. v7.1."""
+"""Entry Point Utama CLI & TUI R.A.T.E.L. 1.0.0."""
 
 from __future__ import annotations
 import argparse
@@ -13,13 +13,13 @@ from ratel.ui.dashboard import RatelHunterTUI
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ratel",
-        description="R.A.T.E.L. v7.1 — Reconnaissance, Autonomous Threat Evaluation & Lethal-hunting",
+        description="R.A.T.E.L. 1.0.0 — Reconnaissance, Autonomous Threat Evaluation & Lethal-hunting",
     )
     parser.add_argument("-t", "--target", default="127.0.0.1", help="Target Domain atau IP VPS")
     parser.add_argument("--ssh", default="", help="Target SSH opsional untuk audit memori agentless (misal: root@103.x.x.x)")
     parser.add_argument("--headless", action="store_true", help="Jalankan scan tanpa TUI dan langsung cetak laporan .docx")
     parser.add_argument("--setup", action="store_true", help="Jalankan wizard konfigurasi Hermes-3 AI")
-    parser.add_argument("--version", action="version", version="R.A.T.E.L. v7.1.0")
+    parser.add_argument("--version", action="version", version="R.A.T.E.L. 1.0.0")
     return parser.parse_args(argv)
 
 

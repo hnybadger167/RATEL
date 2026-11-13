@@ -1,6 +1,6 @@
 # R.A.T.E.L. (Reconnaissance, Autonomous Threat Evaluation & Lethal-hunting)
 
-**R.A.T.E.L. v7.1** adalah platform *Bug Bounty* dan *Threat Hunting* terpadu yang dirancang khusus untuk beroperasi secara **100% Agentless** (tanpa menanam agen atau file apa pun pada server/VPS target) di atas sistem operasi **Debian & Ubuntu**.
+**R.A.T.E.L. 1.0.0** adalah platform *Bug Bounty* dan *Threat Hunting* terpadu yang dirancang khusus untuk beroperasi secara **100% Agentless** (tanpa menanam agen atau file apa pun pada server/VPS target) di atas sistem operasi **Debian & Ubuntu**.
 
 Menggabungkan kecepatan pemindaian konkuren **Go Engine** dengan kecerdasan analitik **Hermes-3 AI**, **MCP Bridge**, serta pagar pengaman deterministik (**Guard P0–P3**), R.A.T.E.L. memberikan kendali penuh bagi *Hunter* langsung dari antarmuka terminal (TUI).
 
