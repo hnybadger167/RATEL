@@ -26,6 +26,11 @@ PROVIDERS = {
         "endpoint": "",
         "model": "offline",
     },
+    "4": {
+        "name": "Custom — endpoint OpenAI-compatible (SpaceNet/SpaceKI, gateway lain)",
+        "endpoint": "",
+        "model": "",
+    },
 }
 
 
@@ -37,11 +42,21 @@ def run_setup() -> dict[str, Any]:
     for k, v in PROVIDERS.items():
         print(f"  [{k}] {v['name']}")
 
-    choice = input("\nPilih penyedia AI [1/2/3] (default: 1): ").strip() or "1"
-    selected = PROVIDERS.get(choice, PROVIDERS["1"])
+    choice = input("\nPilih penyedia AI [1/2/3/4] (default: 1): ").strip() or "1"
+    selected = dict(PROVIDERS.get(choice, PROVIDERS["1"]))
     api_key = ""
     if choice == "1":
         api_key = getpass.getpass("Masukkan OpenRouter API Key: ").strip()
+    elif choice == "4":
+        print("Endpoint harus kompatibel OpenAI (contoh base URL: https://gateway.anda.id/v1).")
+        endpoint = input("URL endpoint: ").strip()
+        model = input("ID model: ").strip()
+        api_key = getpass.getpass("API Key: ").strip()
+        if not endpoint or not model:
+            print("[!] Mode custom memerlukan URL endpoint dan ID model. Konfigurasi tidak disimpan.")
+            return {}
+        selected["endpoint"] = endpoint
+        selected["model"] = model
 
     state = {
         "endpoint": selected["endpoint"],

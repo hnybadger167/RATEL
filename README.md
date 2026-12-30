@@ -40,3 +40,44 @@ make
 # 3. Mode Deep Forensic (Opsional dengan akses baca SSH)
 ./ratel -t target-vps.com --ssh root@103.x.x.x
 ```
+
+---
+
+## Konfigurasi AI (Custom / OpenAI-compatible)
+
+`ratel --setup` menyediakan pilihan `[4] Custom` untuk endpoint yang kompatibel
+OpenAI (mis. SpaceNet/SpaceKI atau gateway lain). Masukkan base URL (contoh
+`https://gateway.anda.id/v1` atau langsung `.../chat/completions`), ID model,
+dan API key. API key diminta tanpa ditampilkan dan disimpan di
+`~/.ratel_v2/neural_core_state.json` dengan mode 600.
+
+Variabel lingkungan yang menimpa konfigurasi: `NC_AI_ENDPOINT`, `NC_AI_MODEL`,
+`NC_AI_KEY`.
+
+---
+
+## Mode Pratinjau (Preview Mode) — Shell SOC TUI
+
+Mode pratinjau menjalankan Shell SOC TUI dengan data simulasi `MOCK / DEMO`.
+Mode ini terisolasi dari backend produksi: tidak ada pemindaian, subprocess,
+jaringan, basis data, MCP, Hermes AI, maupun penulisan berkas.
+
+```bash
+# Jalankan mode pratinjau (tanpa launcher ./ratel)
+.venv/bin/python -m ratel.ui.preview_main
+
+# Diagnostik isolasi (sys.modules dan register service)
+.venv/bin/python -m ratel.ui.preview_main --diagnostics
+
+# Verifikasi isolasi dan artefak bukti
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tests/ui_preview/run_evidence.py
+```
+
+Tombol: `1`–`9`, `0`, `-` untuk pindah halaman; `Tab` / `Shift+Tab`;
+panah atas/bawah memilih baris; `Enter` membuka detail; `f` mengganti filter;
+`Esc` kembali ke Dashboard; `?` bantuan; `q` keluar.
+
+Catatan: launcher `./ratel` tetap untuk aplikasi produksi dan tidak boleh
+dipakai untuk mode pratinjau. Rancangan lengkap ada di
+`RATEL_SOC_TUI_UX_BLUEPRINT.md`, `RATEL_UI_ARCHITECTURE_BLUEPRINT.md`,
+`RATEL_PREVIEW_MODE_SAFETY_SPEC.md`, dan `RATEL_UI_IMPLEMENTATION_ROADMAP.md`.

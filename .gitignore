@@ -21,3 +21,16 @@ ratel-reports/
 *.ndjson
 *.db
 .env
+
+# Preview Mode — artefak bukti yang dihasilkan ulang oleh run_evidence.py
+tests/ui_preview/evidence/prev_results.json
+tests/ui_preview/evidence/acceptance_matrix.md
+tests/ui_preview/evidence/IMPLEMENTATION_REPORT.md
+tests/ui_preview/evidence/screens/
+tests/ui_preview/evidence/diagnostics.json
+tests/ui_preview/evidence/audit_events.json
+tests/ui_preview/evidence/filesystem_snapshot_diff.json
+tests/ui_preview/evidence/process_snapshot.json
+tests/ui_preview/evidence/change_boundary.json
+tests/ui_preview/evidence/strace_demo.log
+tests/ui_preview/evidence/tty_smoke.txt
