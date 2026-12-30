@@ -208,7 +208,12 @@ class RatelHunterTUI:
 
     async def run(self) -> None:
         if not sys.stdin.isatty():
-            await self._run_scan()
+            # Non-TTY tidak boleh memicu pemindaian otomatis (mencegah scan tak sengaja).
+            self.console.print(
+                "[yellow]TUI R.A.T.E.L. membutuhkan terminal interaktif (TTY).[/yellow]\n"
+                "Gunakan `ratel --headless -t <target>` untuk pemindaian non-interaktif, "
+                "atau `ratel --preview` untuk mode pratinjau."
+            )
             return
 
         old_settings = termios.tcgetattr(sys.stdin)

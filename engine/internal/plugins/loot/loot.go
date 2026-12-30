@@ -2,7 +2,6 @@ package loot
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -47,9 +46,8 @@ func (p *Plugin) Manifest() api.Manifest {
 	}
 }
 
-func (p *Plugin) Init(_ context.Context, _ api.Deps) error {
-	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
-	p.client = &http.Client{Transport: tr, Timeout: 6 * time.Second}
+func (p *Plugin) Init(_ context.Context, deps api.Deps) error {
+	p.client = api.NewScopedHTTPClient(api.ClientOptions{AllowPrivate: deps.AllowPrivate, Timeout: 6 * time.Second})
 	return nil
 }
 

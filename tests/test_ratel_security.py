@@ -58,6 +58,37 @@ class TestRatelSecurityAndReporting(unittest.TestCase):
             self.assertTrue(Path(out_file).is_file())
             self.assertGreater(Path(out_file).stat().st_size, 500)
 
+    def test_approval_callback_gagal_ditolak(self):
+        approval = ManajerPersetujuan()
+
+        def rusak(aksi, params):
+            raise RuntimeError("callback rusak")
+
+        approval.set_ui_callback(rusak)
+        self.assertFalse(approval.minta_persetujuan("uji", {}))
+
+    def test_tui_non_tty_tidak_memindai_otomatis(self):
+        import os
+        import subprocess
+        import sys
+
+        root = Path(__file__).resolve().parents[1]
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(root / "src")
+        proc = subprocess.run(
+            [sys.executable, "-m", "ratel.cli.main", "-t", "127.0.0.1"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=env,
+            cwd=str(root),
+        )
+        gabung = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 0, msg=gabung)
+        self.assertIn("membutuhkan terminal interaktif", gabung)
+        self.assertNotIn("Pemindaian selesai", gabung)
+
 
 
     def test_t6_04_cli_without_grant(self):

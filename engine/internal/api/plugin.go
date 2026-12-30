@@ -69,7 +69,8 @@ type Finding struct {
 type Emitter func(Finding)
 
 type Deps struct {
-	HTTP *http.Client
+	HTTP         *http.Client
+	AllowPrivate bool
 }
 
 type Manifest struct {
@@ -80,15 +81,15 @@ type Manifest struct {
 }
 
 type AuthorizationGrant struct {
-	Target       string `json:"target"`
-	Port         int    `json:"port"`
-	Scheme       string `json:"scheme"`
-	SSHTarget    string `json:"ssh_target"`
+	Target       string   `json:"target"`
+	Port         int      `json:"port"`
+	Scheme       string   `json:"scheme"`
+	SSHTarget    string   `json:"ssh_target"`
 	Plugins      []string `json:"plugins"`
 	AllowPrivate bool     `json:"allow_private"`
-	Expiry       int64  `json:"expiry"`
-	Nonce        string `json:"nonce"`
-	ApprovalRef  string `json:"approval_ref"`
+	Expiry       int64    `json:"expiry"`
+	Nonce        string   `json:"nonce"`
+	ApprovalRef  string   `json:"approval_ref"`
 }
 
 type Plugin interface {

@@ -28,6 +28,12 @@ jobs:
           chmod +x ratel install.sh
           make
 
+      - name: Verify Go Engine (vet + unit tests)
+        run: |
+          cd engine
+          go vet ./...
+          go test ./...
+
       - name: Verify Go Engine CLI
         run: |
           ./bin/nc-engine -h

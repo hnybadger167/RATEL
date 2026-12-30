@@ -1,4 +1,4 @@
-"""Pengujian Authorization Gateway Ed25519, scope, sanitizer, dan engine gate."""
+"""Pengujian Authorization Gateway Ed25519, scope, sanitizer, audit, dan engine gate."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import subprocess
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -15,6 +16,13 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from ratel.intelligence.hermes_adapter import HermesAdapter
+from ratel.integrations.nightcrawler import (
+    SEMUA_PLUGIN,
+    AdapterGoHunter,
+    _target_privat,
+    _uraikan_target,
+)
+from ratel.security.audit import catat_audit
 from ratel.security.crypto import AuthorizationGrant, GatewaySigner, GrantVerifier
 from ratel.security.sanitizer import sanitasi_finding, sanitasi_teks_bukti
 from ratel.security.scope import (
@@ -37,11 +45,38 @@ def _build_grant(**overrides) -> AuthorizationGrant:
         plugins=("recon", "exposure"),
         allow_private=True,
         expiry=int(time.time()) + 300,
-        nonce="nonce-uji",
+        nonce="nonce-uji-0123456789abcdef",
         approval_ref="approval-uji",
     )
     data.update(overrides)
     return AuthorizationGrant(**data)
+
+
+def _siapkan_home_gateway(tmp: Path, signer: GatewaySigner) -> Path:
+    keys_dir = tmp / ".ratel_v2" / "keys"
+    keys_dir.mkdir(parents=True, exist_ok=True)
+    (keys_dir / "gateway_ed25519.pub").write_text(signer.public_key_b64, encoding="utf-8")
+    return tmp
+
+
+def _jalankan_engine(args: list[str], home: Path | None = None, env_tambahan: dict | None = None, timeout: int = 20):
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("RATEL_GRANT") and k != "RATEL_GATEWAY_PUBKEY"
+    }
+    if home is not None:
+        env["HOME"] = str(home)
+    if env_tambahan:
+        env.update(env_tambahan)
+    return subprocess.run(
+        [str(ENGINE_BINARY), *args],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
 
 
 class TestAuthorizationGrant(unittest.TestCase):
@@ -80,37 +115,92 @@ class TestAuthorizationGrant(unittest.TestCase):
             GrantVerifier(other.public_key_b64).verify(token)
 
 
+@unittest.skipUnless(ENGINE_BINARY.is_file(), "binary nc-engine tidak tersedia")
 class TestEngineGatewayGate(unittest.TestCase):
-    @unittest.skipUnless(ENGINE_BINARY.is_file(), "binary nc-engine tidak tersedia")
-    def test_engine_menolak_tanpa_grant(self) -> None:
-        env = {k: v for k, v in os.environ.items() if not k.startswith("RATEL_GRANT") and k != "RATEL_GATEWAY_PUBKEY"}
-        res = subprocess.run(
-            [str(ENGINE_BINARY), "-t", "127.0.0.1", "-plugins", "recon"],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self._tmp.name)
+        self.signer = GatewaySigner(Ed25519PrivateKey.generate())
+        _siapkan_home_gateway(self.home, self.signer)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _token(self, **overrides) -> str:
+        defaults = dict(
+            target="127.0.0.1",
+            port=443,
+            scheme="https",
+            ssh_target="",
+            plugins=("exposure",),
+            allow_private=True,
         )
+        defaults.update(overrides)
+        return self.signer.sign_grant(_build_grant(**defaults))
+
+    def test_engine_menolak_tanpa_grant(self) -> None:
+        res = _jalankan_engine(["-t", "127.0.0.1", "-plugins", "recon"], home=self.home)
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("grant token", res.stderr)
 
-    @unittest.skipUnless(ENGINE_BINARY.is_file(), "binary nc-engine tidak tersedia")
     def test_engine_menolak_token_palsu(self) -> None:
-        signer = GatewaySigner(Ed25519PrivateKey.generate())
-        env = dict(os.environ)
-        env["RATEL_GRANT_TOKEN"] = "token-palsu-sekali"
-        env["RATEL_GATEWAY_PUBKEY"] = signer.public_key_b64
-        res = subprocess.run(
-            [str(ENGINE_BINARY), "-t", "127.0.0.1", "-plugins", "recon"],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
+        res = _jalankan_engine(
+            ["-t", "127.0.0.1", "-plugins", "recon"],
+            home=self.home,
+            env_tambahan={"RATEL_GRANT_TOKEN": "token-palsu-sekali"},
         )
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("verifikasi grant gagal", res.stderr)
+
+    def test_engine_menolak_tanpa_public_key(self) -> None:
+        home_kosong = Path(self._tmp.name) / "kosong"
+        home_kosong.mkdir()
+        res = _jalankan_engine(
+            ["-t", "127.0.0.1", "-plugins", "exposure"],
+            home=home_kosong,
+            env_tambahan={"RATEL_GRANT_TOKEN": self._token()},
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("public key gateway", res.stderr)
+
+    def test_engine_menolak_target_tidak_cocok(self) -> None:
+        token = self._token(target="example.com")
+        res = _jalankan_engine(
+            ["-t", "127.0.0.1", "-plugins", "exposure"],
+            home=self.home,
+            env_tambahan={"RATEL_GRANT_TOKEN": token},
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("tidak cocok", res.stderr)
+
+    def test_engine_menolak_plugin_di_luar_grant(self) -> None:
+        token = self._token(plugins=("exposure", "recon"))
+        res = _jalankan_engine(
+            ["-t", "127.0.0.1", "-plugins", "exposure"],
+            home=self.home,
+            env_tambahan={"RATEL_GRANT_TOKEN": token},
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("plugin", res.stderr)
+
+    def test_engine_menolak_loopback_tanpa_allow_private(self) -> None:
+        token = self._token(allow_private=False)
+        res = _jalankan_engine(
+            ["-t", "127.0.0.1", "-plugins", "exposure"],
+            home=self.home,
+            env_tambahan={"RATEL_GRANT_TOKEN": token},
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("privat", res.stderr)
+
+    def test_engine_menolak_replay_nonce(self) -> None:
+        token = self._token()
+        args = ["-t", "127.0.0.1", "-plugins", "exposure"]
+        pertama = _jalankan_engine(args, home=self.home, env_tambahan={"RATEL_GRANT_TOKEN": token})
+        self.assertEqual(pertama.returncode, 0, msg=pertama.stderr)
+        kedua = _jalankan_engine(args, home=self.home, env_tambahan={"RATEL_GRANT_TOKEN": token})
+        self.assertNotEqual(kedua.returncode, 0)
+        self.assertIn("replay", kedua.stderr)
 
 
 class TestScopeValidation(unittest.TestCase):
@@ -143,12 +233,50 @@ class TestScopeValidation(unittest.TestCase):
                 validasi_path_karantina(bad)
 
 
+class TestAdapterGrant(unittest.TestCase):
+    def test_uraikan_target(self) -> None:
+        self.assertEqual(_uraikan_target("example.com"), ("example.com", 443, "https"))
+        self.assertEqual(_uraikan_target("example.com:8443"), ("example.com", 8443, "https"))
+        self.assertEqual(
+            _uraikan_target("http://example.com:8080/x"), ("example.com", 8080, "http")
+        )
+
+    def test_target_privat(self) -> None:
+        for host in ("127.0.0.1", "10.1.2.3", "192.168.0.5", "localhost", "db.internal"):
+            self.assertTrue(_target_privat(host), host)
+        for host in ("example.com", "8.8.8.8", "93.184.216.34"):
+            self.assertFalse(_target_privat(host), host)
+
+    def test_grant_plugin_lengkap_bila_tanpa_daftar(self) -> None:
+        grant = AdapterGoHunter._build_grant(
+            None, target="example.com", port=443, scheme="https",
+            ssh_target="", plugins=None, allow_private=False,
+        )
+        self.assertEqual(set(grant.plugins), set(SEMUA_PLUGIN))
+        self.assertGreaterEqual(len(grant.nonce), 16)
+        self.assertEqual(grant.target, "example.com")
+
+
 class TestSanitizer(unittest.TestCase):
     def test_redaksi_rahasia(self) -> None:
-        teks = sanitasi_teks_bukti("DB_PASSWORD=rahasia123 dan sk-abcdefghijklmnopqrstuvwx")
+        token_palsu = "sk-" + "a" * 24
+        teks = sanitasi_teks_bukti(f"DB_PASSWORD=rahasia123 dan {token_palsu}")
         self.assertNotIn("rahasia123", teks)
-        self.assertNotIn("sk-abcdefghijklmnopqrstuvwx", teks)
+        self.assertNotIn(token_palsu, teks)
         self.assertIn("DB_PASSWORD=[REDACTED", teks)
+
+    def test_tanpa_sidik_jari_hash(self) -> None:
+        teks = sanitasi_teks_bukti("API_KEY=rahasia-sekali")
+        self.assertIn("[REDACTED:len=", teks)
+        self.assertNotIn("sha256", teks)
+
+    def test_bearer_dan_userinfo_diredaksi(self) -> None:
+        teks = sanitasi_teks_bukti(
+            "Authorization: Bearer abcdefghijklmnop1234567890 url https://user:sandi@example.com/x"
+        )
+        self.assertNotIn("abcdefghijklmnop1234567890", teks)
+        self.assertNotIn("sandi@", teks)
+        self.assertIn("Authorization: Bearer [REDACTED]", teks)
 
     def test_tanpa_karang_confidence(self) -> None:
         row = {"level": "high", "evidence": "API_KEY=abc123", "title": "Uji", "tags": ["x"]}
@@ -157,6 +285,20 @@ class TestSanitizer(unittest.TestCase):
         self.assertNotIn("abc123", out["evidence"])
         self.assertNotIn("confidence", out)
         self.assertNotIn("verification_status", out)
+
+
+class TestAudit(unittest.TestCase):
+    def test_audit_append_dan_izin_berkas(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME": tmp}):
+            catat_audit("uji_kejadian", target="example.com", jumlah=2)
+            path = Path(tmp) / ".ratel_v2" / "audit.jsonl"
+            self.assertTrue(path.is_file())
+            baris = path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(baris), 1)
+            rec = json.loads(baris[0])
+            self.assertEqual(rec["event"], "uji_kejadian")
+            self.assertEqual(rec["target"], "example.com")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
 
 class TestHermesEndpointGuard(unittest.TestCase):

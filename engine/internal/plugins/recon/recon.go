@@ -27,8 +27,8 @@ func (p *Plugin) Manifest() api.Manifest {
 	}
 }
 
-func (p *Plugin) Init(_ context.Context, _ api.Deps) error {
-	p.client = &http.Client{Timeout: 10 * time.Second}
+func (p *Plugin) Init(_ context.Context, deps api.Deps) error {
+	p.client = api.NewScopedHTTPClient(api.ClientOptions{AllowPrivate: deps.AllowPrivate, Timeout: 10 * time.Second})
 	return nil
 }
 

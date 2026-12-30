@@ -28,17 +28,46 @@ Menggabungkan kecepatan pemindaian konkuren **Go Engine** dengan kecerdasan anal
 
 ---
 
-## Instalasi Cepat (Debian / Ubuntu)
+## Instalasi dari GitHub (Debian / Ubuntu)
+
+Prasyarat: `git`, Python 3.11+ dengan modul `venv`, dan Go 1.22+.
 
 ```bash
-# 1. Kompilasi Go Engine & siapkan isolated Python runtime
+sudo apt-get update && sudo apt-get install -y git python3 python3-venv python3-pip
+# Bila Go belum terpasang (versi >= 1.22):
+#   unduh arsip linux-amd64 dari https://go.dev/dl/ ke ~/.local/go
+#   lalu: export PATH="$HOME/.local/go/bin:$PATH"
+
+git clone https://github.com/hnybadger167/RATEL.git
+cd RATEL
+
+# 1. Kompilasi Go Engine + siapkan isolated Python runtime (.venv)
 make
 
-# 2. Jalankan R.A.T.E.L. TUI
+# 2. Verifikasi
+./ratel --version
+
+# 3. Jalankan R.A.T.E.L. TUI
 ./ratel -t target-vps.com
 
-# 3. Mode Deep Forensic (Opsional dengan akses baca SSH)
+# 4. Mode Deep Forensic (Opsional dengan akses baca SSH)
 ./ratel -t target-vps.com --ssh root@103.x.x.x
+```
+
+Aset rilis di halaman GitHub Releases: `ratel-1.0.0-src.tar.gz` (sumber lengkap,
+gunakan `make` di dalamnya), `ratel_hunter-1.0.0-py3-none-any.whl` dan
+`ratel_hunter-1.0.0.tar.gz` (paket Python; Go Engine tetap dikompilasi dari
+sumber dengan `make build-go`).
+
+Opsional — pasang perintah global `ratel` (mis. agar bisa dipanggil dari mana
+saja lewat `~/.local/bin`):
+
+```bash
+mkdir -p ~/.local/bin
+printf '#!/usr/bin/env bash\nexec "%s/ratel" "$@"\n' "$PWD" > ~/.local/bin/ratel
+chmod +x ~/.local/bin/ratel
+# pastikan ~/.local/bin ada di PATH, lalu:
+ratel --version
 ```
 
 ---
@@ -49,18 +78,39 @@ Setiap pemindaian dan aksi dijalankan lewat MCP Bridge → Guard P0–P3 → App
 (untuk P2) → Adapter. Sebelum Go Engine dijalankan, adapter membangun
 `AuthorizationGrant` (target, port, scheme, ssh_target, plugins, allow_private,
 expiry, nonce, approval_ref) lalu menandatanganinya dengan kunci Ed25519 di
-`~/.ratel_v2/keys/gateway_ed25519`. Go Engine menolak dieksekusi tanpa token
-grant yang valid (verifikasi tanda tangan + masa berlaku).
+`~/.ratel_v2/keys/gateway_ed25519`.
 
-Lapisan tambahan: validasi scope target/SSH (fail-closed), sanitasi bukti
-rekursif (redaksi rahasia), token SSH memakai `--`, dan endpoint AI
-non-loopback wajib HTTPS.
+Go Engine memverifikasi tanda tangan, masa berlaku, lalu **mengikat** grant ke
+argumen yang benar-benar dijalankan: target, port, skema, `--ssh`, dan daftar
+plugin harus sama persis; target IP privat/loopback ditolak bila
+`allow_private=false`. Public key dibaca engine dari berkas
+`~/.ratel_v2/keys/gateway_ed25519.pub` (tidak dari variabel lingkungan). Setiap
+nonce dicatat atomik (`O_EXCL`) di `~/.ratel_v2/nonces` sehingga grant yang sama
+tidak dapat diputar ulang.
+
+Lapisan tambahan:
+- Klien HTTP Go dibatasi scope: hanya berdial ke IP yang lolos kebijakan
+  (anti DNS rebinding), menolak redirect lintas host/skema/port, dan menolak
+  alamat link-local/metadata (`169.254.169.254`).
+- Sanitasi bukti rekursif tanpa sidik jari hash rahasia; header
+  `Authorization: Bearer`, kredensial URL, dan token umum disensor.
+- TUI menolak berjalan tanpa terminal interaktif (tidak ada pemindaian otomatis
+  saat stdin bukan TTY); gunakan `--headless` untuk mode non-interaktif.
+- Persetujuan P2 memiliki batas waktu 30 detik (fail-closed) dan setiap
+  kejadian penting dicatat ke `~/.ratel_v2/audit.jsonl` (mode 600).
+- Karantina webshell mencatat SHA-256 dan dapat dipulihkan (rollback) via tool
+  `hunter_restore_backdoor` setelah verifikasi hash.
+- Token SSH memakai `--`, allowlist host SSH fail-closed, dan endpoint AI
+  non-loopback wajib HTTPS.
+
+Catatan batas kepercayaan: engine dan adapter berjalan sebagai pengguna OS yang
+sama; pemisahan penuh memerlukan user/daemon terpisah di masa depan.
 
 ---
 
 ## Konfigurasi AI (Custom / OpenAI-compatible)
 
-`ratel --setup` menyediakan pilihan `[4] Custom` untuk endpoint yang kompatibel
+`./ratel --setup` menyediakan pilihan `[4] Custom` untuk endpoint yang kompatibel
 OpenAI (mis. SpaceNet/SpaceKI atau gateway lain). Masukkan base URL (contoh
 `https://gateway.anda.id/v1` atau langsung `.../chat/completions`), ID model,
 dan API key. API key diminta tanpa ditampilkan dan disimpan di

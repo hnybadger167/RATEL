@@ -12,7 +12,9 @@ import (
 	"github.com/ratel-hunter/core/internal/api"
 )
 
-type Plugin struct{}
+type Plugin struct {
+	allowPrivate bool
+}
 
 func New() *Plugin { return &Plugin{} }
 
@@ -25,7 +27,10 @@ func (p *Plugin) Manifest() api.Manifest {
 	}
 }
 
-func (p *Plugin) Init(_ context.Context, _ api.Deps) error { return nil }
+func (p *Plugin) Init(_ context.Context, deps api.Deps) error {
+	p.allowPrivate = deps.AllowPrivate
+	return nil
+}
 
 var criticalPorts = []struct {
 	port  int
@@ -43,6 +48,26 @@ var criticalPorts = []struct {
 	{27017, "MongoDB", api.SeverityHigh, "Port database MongoDB terekspos ke jaringan publik.", "Aktifkan autentikasi dan batasi bindIp ke 127.0.0.1."},
 }
 
+func (p *Plugin) dialTerizinkan(ctx context.Context, host string, port int, timeout time.Duration) (net.Conn, error) {
+	ips, err := api.ResolveIPTerizinkan(host, p.allowPrivate)
+	if err != nil {
+		return nil, err
+	}
+	d := net.Dialer{Timeout: timeout}
+	var lastErr error
+	for _, ip := range ips {
+		conn, derr := d.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), fmt.Sprintf("%d", port)))
+		if derr == nil {
+			return conn, nil
+		}
+		lastErr = derr
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("scope: tidak ada alamat IP yang diizinkan untuk %s", host)
+}
+
 func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) error {
 	host := strings.Split(target.Domain, ":")[0]
 	var wg sync.WaitGroup
@@ -54,9 +79,7 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 		wg.Add(1)
 		go func(port int, name string, level api.Severity, desc, fix string) {
 			defer wg.Done()
-			addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
-			d := net.Dialer{Timeout: 2500 * time.Millisecond}
-			conn, err := d.DialContext(ctx, "tcp", addr)
+			conn, err := p.dialTerizinkan(ctx, host, port, 2500*time.Millisecond)
 			if err != nil {
 				return
 			}
@@ -67,7 +90,7 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 				Level:       level,
 				Title:       fmt.Sprintf("Port Terbuka: %d/tcp (%s)", port, name),
 				Description: desc,
-				Evidence:    addr + " [OPEN]",
+				Evidence:    net.JoinHostPort(host, fmt.Sprintf("%d", port)) + " [OPEN]",
 				Resource:    api.Resource{Host: host, Port: port},
 				Target:      api.TargetRef{Domain: host},
 				Mitigation: &api.Mitigation{
@@ -80,9 +103,14 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 	}
 	wg.Wait()
 
-	dialer := &net.Dialer{Timeout: 4 * time.Second}
-	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(host, "443"), &tls.Config{InsecureSkipVerify: true})
+	rawConn, err := p.dialTerizinkan(ctx, host, 443, 4*time.Second)
 	if err == nil {
+		conn := tls.Client(rawConn, &tls.Config{InsecureSkipVerify: true, ServerName: host})
+		_ = conn.SetDeadline(time.Now().Add(6 * time.Second))
+		if herr := conn.HandshakeContext(ctx); herr != nil {
+			_ = conn.Close()
+			return nil
+		}
 		defer conn.Close()
 		state := conn.ConnectionState()
 		if len(state.PeerCertificates) > 0 {
@@ -90,7 +118,7 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 			daysLeft := int(time.Until(cert.NotAfter).Hours() / 24)
 			if daysLeft < 0 || daysLeft < 14 || conn.VerifyHostname(host) != nil {
 				expired := daysLeft < 0
-				hostname_ok := conn.VerifyHostname(host) == nil
+				hostnameOK := conn.VerifyHostname(host) == nil
 				level := api.SeverityMedium
 				title := ""
 				desc := ""
@@ -98,27 +126,27 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 				if expired {
 					title = fmt.Sprintf("Sertifikat SSL/TLS Telah Kedaluwarsa (%d hari sejak kadaluwarsa)", -daysLeft)
 					desc = fmt.Sprintf("Sertifikat untuk %s telah kedaluwarsa pada %s.", cert.Subject.CommonName, cert.NotAfter.Format("2006-01-02"))
-				} else if !hostname_ok {
+				} else if !hostnameOK {
 					title = fmt.Sprintf("Penolakan Verifikasi Hostname TLS pada %s", host)
 					desc = fmt.Sprintf("Hostname %s gagal diverifikasi oleh koneksi TLS; kemungkinan SNI mismatch atau MITM.", host)
 				} else {
 					title = fmt.Sprintf("Sertifikat SSL/TLS Hampir Kedaluwarsa (%d hari tersisa)", daysLeft)
 					desc = fmt.Sprintf("Sertifikat untuk %s akan berakhir pada %s.", cert.Subject.CommonName, cert.NotAfter.Format("2006-01-02"))
 				}
-								emit(api.Finding{
-									Plugin:      "service-exposure",
-									Level:       level,
-									Title:       title,
-									Description: desc,
-									Evidence:    cert.NotAfter.Format(time.RFC3339),
-									Resource:    api.Resource{Host: host, Port: 443},
-									Target:      api.TargetRef{Domain: host},
-									Mitigation: &api.Mitigation{
-										TitleID: "Perbarui Sertifikat SSL/TLS",
-										StepsID: []string{mitigation},
-									},
-									Tags: []string{"tls", "certificate"},
-								})
+				emit(api.Finding{
+					Plugin:      "service-exposure",
+					Level:       level,
+					Title:       title,
+					Description: desc,
+					Evidence:    cert.NotAfter.Format(time.RFC3339),
+					Resource:    api.Resource{Host: host, Port: 443},
+					Target:      api.TargetRef{Domain: host},
+					Mitigation: &api.Mitigation{
+						TitleID: "Perbarui Sertifikat SSL/TLS",
+						StepsID: []string{mitigation},
+					},
+					Tags: []string{"tls", "certificate"},
+				})
 			}
 		}
 	}

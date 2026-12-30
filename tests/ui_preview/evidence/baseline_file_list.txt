@@ -10,10 +10,13 @@ RATEL_UI_ARCHITECTURE_BLUEPRINT.md
 RATEL_UI_IMPLEMENTATION_ROADMAP.md
 README.md
 engine/cmd/nc-engine/main.go
+engine/cmd/nc-engine/main_test.go
 engine/go.mod
 engine/go.sum
 engine/golden_test.go
 engine/golden_test_python.py
+engine/internal/api/httpclient.go
+engine/internal/api/httpclient_test.go
 engine/internal/api/plugin.go
 engine/internal/api/plugin_test.go
 engine/internal/plugins/exposure/exposure.go
@@ -41,6 +44,7 @@ src/ratel/mcp_bridge/bridge.py
 src/ratel/mcp_bridge/registry.py
 src/ratel/security/__init__.py
 src/ratel/security/approval_manager.py
+src/ratel/security/audit.py
 src/ratel/security/crypto.py
 src/ratel/security/guard.py
 src/ratel/security/sanitizer.py
