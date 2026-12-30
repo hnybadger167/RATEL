@@ -15,6 +15,7 @@ engine/go.sum
 engine/golden_test.go
 engine/golden_test_python.py
 engine/internal/api/plugin.go
+engine/internal/api/plugin_test.go
 engine/internal/plugins/exposure/exposure.go
 engine/internal/plugins/loot/loot.go
 engine/internal/plugins/posture/posture.go
@@ -40,7 +41,10 @@ src/ratel/mcp_bridge/bridge.py
 src/ratel/mcp_bridge/registry.py
 src/ratel/security/__init__.py
 src/ratel/security/approval_manager.py
+src/ratel/security/crypto.py
 src/ratel/security/guard.py
+src/ratel/security/sanitizer.py
+src/ratel/security/scope.py
 src/ratel/storage/__init__.py
 src/ratel/storage/reports.py
 src/ratel/ui/__init__.py
@@ -68,4 +72,5 @@ src/ratel/ui/state.py
 src/ratel/ui/theme.py
 tests/__init__.py
 tests/test_ai_setup.py
+tests/test_gateway_security.py
 tests/test_ratel_security.py

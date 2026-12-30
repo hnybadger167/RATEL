@@ -88,21 +88,37 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 		if len(state.PeerCertificates) > 0 {
 			cert := state.PeerCertificates[0]
 			daysLeft := int(time.Until(cert.NotAfter).Hours() / 24)
-			if daysLeft < 14 {
-				emit(api.Finding{
-					Plugin:      "service-exposure",
-					Level:       api.SeverityMedium,
-					Title:       fmt.Sprintf("Sertifikat SSL/TLS Hampir Kedaluwarsa (%d hari tersisa)", daysLeft),
-					Description: fmt.Sprintf("Sertifikat untuk %s akan berakhir pada %s.", cert.Subject.CommonName, cert.NotAfter.Format("2006-01-02")),
-					Evidence:    cert.NotAfter.Format(time.RFC3339),
-					Resource:    api.Resource{Host: host, Port: 443},
-					Target:      api.TargetRef{Domain: host},
-					Mitigation: &api.Mitigation{
-						TitleID: "Perbarui Sertifikat SSL/TLS",
-						StepsID: []string{"Jalankan `certbot renew` atau perbarui sertifikat TLS pada reverse proxy."},
-					},
-					Tags: []string{"tls", "certificate"},
-				})
+			if daysLeft < 0 || daysLeft < 14 || conn.VerifyHostname(host) != nil {
+				expired := daysLeft < 0
+				hostname_ok := conn.VerifyHostname(host) == nil
+				level := api.SeverityMedium
+				title := ""
+				desc := ""
+				mitigation := "Perbarui sertifikat SSL/TLS yang kedaluwarsa atau gagal verifikasi hostname."
+				if expired {
+					title = fmt.Sprintf("Sertifikat SSL/TLS Telah Kedaluwarsa (%d hari sejak kadaluwarsa)", -daysLeft)
+					desc = fmt.Sprintf("Sertifikat untuk %s telah kedaluwarsa pada %s.", cert.Subject.CommonName, cert.NotAfter.Format("2006-01-02"))
+				} else if !hostname_ok {
+					title = fmt.Sprintf("Penolakan Verifikasi Hostname TLS pada %s", host)
+					desc = fmt.Sprintf("Hostname %s gagal diverifikasi oleh koneksi TLS; kemungkinan SNI mismatch atau MITM.", host)
+				} else {
+					title = fmt.Sprintf("Sertifikat SSL/TLS Hampir Kedaluwarsa (%d hari tersisa)", daysLeft)
+					desc = fmt.Sprintf("Sertifikat untuk %s akan berakhir pada %s.", cert.Subject.CommonName, cert.NotAfter.Format("2006-01-02"))
+				}
+								emit(api.Finding{
+									Plugin:      "service-exposure",
+									Level:       level,
+									Title:       title,
+									Description: desc,
+									Evidence:    cert.NotAfter.Format(time.RFC3339),
+									Resource:    api.Resource{Host: host, Port: 443},
+									Target:      api.TargetRef{Domain: host},
+									Mitigation: &api.Mitigation{
+										TitleID: "Perbarui Sertifikat SSL/TLS",
+										StepsID: []string{mitigation},
+									},
+									Tags: []string{"tls", "certificate"},
+								})
 			}
 		}
 	}

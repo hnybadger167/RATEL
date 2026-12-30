@@ -1,5 +1,4 @@
 """Jembatan Eksekusi Aman MCP Bridge -> Guard -> Approval -> Execution."""
-
 from __future__ import annotations
 import asyncio
 import inspect
@@ -41,6 +40,8 @@ class JembatanMCP:
             res = await skema.handler(**args)
         else:
             res = await asyncio.to_thread(skema.handler, **args)
+            if inspect.isawaitable(res):
+                res = await res
 
         self.bus.publish(Event(JenisEvent.EKSEKUSI_SELESAI, "mcp_bridge", {"tool": nama}))
         return res

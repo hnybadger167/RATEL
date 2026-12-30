@@ -4,11 +4,31 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
 RATEL_HOME = Path.home() / ".ratel_v2"
 STATE_FILE = RATEL_HOME / "neural_core_state.json"
+
+
+def _atomic_write_json(filepath: Path, data: Any, mode: int = 0o600) -> None:
+    """Menulis JSON secara atomik (tempfile + fsync + os.replace) dengan izin ketat."""
+    os.makedirs(filepath.parent, mode=0o700, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=str(filepath.parent), prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2, ensure_ascii=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp_path, mode)
+        os.replace(tmp_path, filepath)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 PROVIDERS = {
     "1": {
@@ -63,7 +83,6 @@ def run_setup() -> dict[str, Any]:
         "model": selected["model"],
         "api_key": api_key,
     }
-    STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
-    os.chmod(STATE_FILE, 0o600)
+    _atomic_write_json(STATE_FILE, state, mode=0o600)
     print(f"[+] Konfigurasi disimpan di {STATE_FILE}\n")
     return state

@@ -79,6 +79,18 @@ type Manifest struct {
 	RiskLevel   string
 }
 
+type AuthorizationGrant struct {
+	Target       string `json:"target"`
+	Port         int    `json:"port"`
+	Scheme       string `json:"scheme"`
+	SSHTarget    string `json:"ssh_target"`
+	Plugins      []string `json:"plugins"`
+	AllowPrivate bool     `json:"allow_private"`
+	Expiry       int64  `json:"expiry"`
+	Nonce        string `json:"nonce"`
+	ApprovalRef  string `json:"approval_ref"`
+}
+
 type Plugin interface {
 	Manifest() Manifest
 	Init(ctx context.Context, deps Deps) error

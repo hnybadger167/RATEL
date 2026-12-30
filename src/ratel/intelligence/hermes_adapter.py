@@ -1,23 +1,46 @@
 """Adapter Hermes-3 AI Copilot untuk Analisis Threat & Actionable CLI Remediation."""
 
 from __future__ import annotations
+import ipaddress
 import json
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
+
 import httpx
 
 
 class HermesAdapter:
-    """Menghubungkan R.A.T.E.L. dengan Hermes-3 (OpenRouter / NVIDIA / Ollama lokal)."""
+    """Menghubungkan R.A.T.E.L. dengan Hermes-3 (OpenRouter / NVIDIA / Ollama lokal / endpoint custom)."""
 
     def __init__(self) -> None:
         state = self._load_state()
-        self.endpoint = os.getenv("NC_AI_ENDPOINT") or state.get("endpoint") or "https://openrouter.ai/api/v1/chat/completions"
-        if not self.endpoint.endswith("/chat/completions"):
-            self.endpoint = self.endpoint.rstrip("/") + "/chat/completions"
+        endpoint = os.getenv("NC_AI_ENDPOINT") or state.get("endpoint") or "https://openrouter.ai/api/v1/chat/completions"
+        self.endpoint = self._validate_endpoint(endpoint)
         self.model = os.getenv("NC_AI_MODEL") or state.get("model") or "nousresearch/hermes-3-llama-3.1-70b"
         self.api_key = os.getenv("NC_AI_KEY") or state.get("api_key") or ""
+
+    @staticmethod
+    def _validate_endpoint(endpoint: str) -> str:
+        """Menolak endpoint non-HTTPS (kecuali loopback) agar API key tidak dikirim polos."""
+        parsed = urlparse(endpoint)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError(f"Endpoint AI tidak valid: {endpoint!r}")
+        host = parsed.hostname
+        loopback = host == "localhost" or host.endswith(".localhost")
+        if not loopback:
+            try:
+                loopback = ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                pass
+        if parsed.scheme == "http" and not loopback:
+            raise ValueError(
+                "Endpoint AI non-loopback wajib HTTPS agar API key tidak dikirim dalam koneksi polos."
+            )
+        if not endpoint.endswith("/chat/completions"):
+            endpoint = endpoint.rstrip("/") + "/chat/completions"
+        return endpoint
 
     def _load_state(self) -> dict[str, Any]:
         state_file = Path.home() / ".ratel_v2" / "neural_core_state.json"

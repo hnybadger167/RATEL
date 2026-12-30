@@ -169,22 +169,22 @@ class RatelHunterTUI:
             self._log(f"[{lvl}] {title}")
 
         try:
-            await self.mcp.panggil_tool(
-                "hunter_lethal_scan",
-                {"target": self.target, "plugins": selected, "ssh_target": self.ssh_target},
-            )
-            self.findings = await self.engine.jalankan_scan(
-                target=self.target,
-                plugins=selected,
-                ssh_target=self.ssh_target,
-                on_finding=handle_finding,
-            )
+            p1_mods = {"loot", "webthreat", "sshthreat"}
+            tool_name = "hunter_lethal_scan" if any(m in p1_mods for m in selected) else "hunter_recon"
+            tool_args: dict[str, Any] = {"target": self.target, "on_finding": handle_finding}
+            if tool_name == "hunter_lethal_scan":
+                tool_args["plugins"] = selected
+                tool_args["ssh_target"] = self.ssh_target
+            res = await self.mcp.panggil_tool(tool_name, tool_args)
+            if isinstance(res, dict) and "error" in res:
+                raise RuntimeError(res["error"])
+            if isinstance(res, list) and not self.findings:
+                self.findings = res
             for m in self.modules:
                 if m["enabled"]:
                     m["status"] = "DONE"
             self.status_text = f"SELESAI ({len(self.findings)} Temuan)"
             self._log(f"[OK] Pemindaian selesai. Total {len(self.findings)} temuan tercatat.")
-
             if self.findings:
                 self.ai_output = "Menganalisis temuan dengan Hermes-3 AI..."
                 self.ai_output = await self.hermes.analisis_temuan(

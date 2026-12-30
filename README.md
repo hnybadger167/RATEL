@@ -43,6 +43,21 @@ make
 
 ---
 
+## Keamanan Eksekusi (Authorization Gateway)
+
+Setiap pemindaian dan aksi dijalankan lewat MCP Bridge → Guard P0–P3 → Approval
+(untuk P2) → Adapter. Sebelum Go Engine dijalankan, adapter membangun
+`AuthorizationGrant` (target, port, scheme, ssh_target, plugins, allow_private,
+expiry, nonce, approval_ref) lalu menandatanganinya dengan kunci Ed25519 di
+`~/.ratel_v2/keys/gateway_ed25519`. Go Engine menolak dieksekusi tanpa token
+grant yang valid (verifikasi tanda tangan + masa berlaku).
+
+Lapisan tambahan: validasi scope target/SSH (fail-closed), sanitasi bukti
+rekursif (redaksi rahasia), token SSH memakai `--`, dan endpoint AI
+non-loopback wajib HTTPS.
+
+---
+
 ## Konfigurasi AI (Custom / OpenAI-compatible)
 
 `ratel --setup` menyediakan pilihan `[4] Custom` untuk endpoint yang kompatibel

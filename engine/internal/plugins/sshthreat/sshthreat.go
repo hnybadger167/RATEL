@@ -94,6 +94,10 @@ func (p *Plugin) Run(ctx context.Context, target api.Target, emit api.Emitter) e
 }
 
 func runSSHReadOnly(ctx context.Context, sshHost, remoteCmd string) string {
+	cleanHost := strings.TrimSpace(sshHost)
+	if cleanHost == "" || strings.HasPrefix(cleanHost, "-") {
+		return ""
+	}
 	subCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -101,7 +105,9 @@ func runSSHReadOnly(ctx context.Context, sshHost, remoteCmd string) string {
 		"-o", "BatchMode=yes",
 		"-o", "StrictHostKeyChecking=accept-new",
 		"-o", "ConnectTimeout=5",
-		sshHost, remoteCmd,
+		"--",
+		cleanHost,
+		remoteCmd,
 	)
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
